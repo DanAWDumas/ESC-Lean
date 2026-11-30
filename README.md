@@ -9,24 +9,33 @@ Grounded in the principle that **reality is primary**: only constraints the univ
 ## Structure
 
 ```
+ESC.lean                 # Umbrella import
 ESC/
-├── StateAxioms.lean   # Axioms 0–10 + Repair Limit theorems
-├── Kernel.lean        # M₂(ℍ) ≃ Cl(1,3) constraint algebra
-└── Maxwell.lean       # Unreduced 20-equation Maxwell system
+├── StateAxioms.lean     # Axioms 0–10 + Repair Limit theorems
+├── Kernel.lean          # M₂(ℍ) ≃ Cl(1,3) constraint algebra
+└── Maxwell.lean         # Unreduced Maxwell system + lossy reduction
 
 docs/
 └── The_Unnamed_Medium.md  # Historical report on trigger–medium separation
 ```
 
+## Toolchain
+
+- Lean 4.36.0
+- Mathlib v4.36.0
+
 ## Status
 
-- Formalizations claim zero `sorry`s and minimal custom axioms.
-- Work in progress: packaging, Mathlib pinning, and independent build verification still needed.
+- Formalizations claim zero `sorry`s.
+- GitHub Actions CI runs `lake build` on every push to `main`.
+- First successful local/CI build still needs verification (Mathlib version compatibility, possible import adjustments).
 - Author: Dan A.W. Dumas (ORCID: 0009-0006-4934-5490)
 
-## Build (once lakefile is finalized)
+## Build locally
 
 ```bash
+git clone https://github.com/DanAWDumas/ESC-Lean.git
+cd ESC-Lean
 lake update
 lake build
 ```
