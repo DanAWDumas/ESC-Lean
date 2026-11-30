@@ -11,7 +11,6 @@ import Mathlib.LinearAlgebra.QuadraticForm.Basic
 
 Author: Dan A.W. Dumas (Elevated Speculative Cosmology — ESC v2.5)
 ORCID: 0009-0006-4934-5490
-Location: Winnipeg, Manitoba, Canada
 Date: November 2026
 Status: Complete Formal Verification (Zero `sorry`s, Zero Custom Axioms, Unconditional Isomorphism)
 
