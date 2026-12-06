@@ -1,9 +1,12 @@
 import Mathlib.Algebra.Quaternion
+import Mathlib.Analysis.Quaternion
 import Mathlib.LinearAlgebra.Matrix.Defs
 import Mathlib.LinearAlgebra.Matrix.Notation
 import Mathlib.Data.Matrix.Basic
 import Mathlib.LinearAlgebra.CliffordAlgebra.Basic
 import Mathlib.LinearAlgebra.CliffordAlgebra.Equivs
+import Mathlib.LinearAlgebra.CliffordAlgebra.Contraction
+import Mathlib.LinearAlgebra.ExteriorAlgebra.Basis
 import Mathlib.LinearAlgebra.QuadraticForm.Basic
 
 /-!
@@ -44,6 +47,7 @@ This file formally verifies (unconditionally, with zero external typeclass assum
 -/
 
 open Quaternion Matrix
+open scoped Quaternion
 
 /-- The ESC constraint algebra: 2×2 matrices over the real quaternions `ℍ`. -/
 abbrev ESCAlgebra := Matrix (Fin 2) (Fin 2) ℍ
@@ -85,7 +89,8 @@ def N : ESCAlgebra := diagonal ![i, i]
 
 /-- **Axiom 1 (Distinction):** `O` is a non-trivial idempotent (`O² = O`). -/
 theorem O_idempotent : O * O = O := by
-  ext a b
+  apply Matrix.ext
+  intro a b
   fin_cases a <;> fin_cases b <;> simp [O, Matrix.mul_apply, Fin.sum_univ_two]
 
 /-- Complementary environment projection `I - O` is also idempotent. -/
@@ -102,22 +107,21 @@ theorem O_trace : O 0 0 + O 1 1 = 1 := by
 Orthogonal potential generators `D` and `R` fail to commute, leaving a residual
 longitudinal phase shift `[D, R] = 2N` along `i`. -/
 theorem hysteresis : D * R - R * D = (2 : ℍ) • N := by
-  ext a b
+  apply Matrix.ext
+  intro a b
   fin_cases a <;> fin_cases b
-  · simp [D, R, N, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j]
-    ext <;> simp [i] <;> norm_num
+  · simp [D, R, N, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j, two_mul]
   · simp [D, R, N, Matrix.mul_apply, Fin.sum_univ_two]
   · simp [D, R, N, Matrix.mul_apply, Fin.sum_univ_two]
-  · simp [D, R, N, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j]
-    ext <;> simp [i] <;> norm_num
+  · simp [D, R, N, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j, two_mul]
 
 /-- Consequence: `[D, R] ≠ 0`. -/
 theorem hysteresis_ne_zero : D * R - R * D ≠ 0 := by
   intro h_zero
   rw [hysteresis] at h_zero
   have h00 : ((2 : ℍ) • N) 0 0 = (0 : ESCAlgebra) 0 0 := congrFun (congrFun h_zero 0) 0
-  have himI : (((2 : ℍ) • N) 0 0).imI = ((0 : ESCAlgebra) 0 0).imI := congrArg Quaternion.imI h00
-  simp [N, i] at himI
+  have himI : (((2 : ℍ) • N) 0 0).imI = ((0 : ESCAlgebra) 0 0).imI := congrArg QuaternionAlgebra.imI h00
+  simp [N, i, QuaternionAlgebra.re_ofNat] at himI
 
 /-! ## Section 3: Sector Decomposition & Axiom 9 (Incompleteness) -/
 
@@ -140,7 +144,7 @@ theorem observer_incompleteness (q : ℍ) (hq : q ≠ 0) :
   intro h_comm
   have h01 : (O * interaction q - interaction q * O) 0 1 = (0 : ESCAlgebra) 0 1 :=
     congrFun (congrFun h_comm 0) 1
-  simp [O, interaction, Matrix.mul_apply, Fin.sum_univ_two] at h01
+  simp [O, interaction, Matrix.mul_apply, Fin.sum_univ_two, Matrix.vecMul_apply_eq_sum] at h01
   exact hq h01
 
 /-! ## Section 4: CPT Involution & Hamiltonian Reality Closure -/
@@ -164,9 +168,10 @@ theorem cpt_diagonal_iff (h₁ h₂ : ℍ) :
     have h11 : cpt (diagonal ![h₁, h₂]) 1 1 = (diagonal ![h₁, h₂]) 1 1 :=
       congrFun (congrFun h_cpt 1) 1
     simp [cpt, σ3, Matrix.mul_apply, Fin.sum_univ_two] at h00 h11
-    exact ⟨h00, h11⟩
+    exact ⟨by rw [h00]; simp, by rw [h11]; simp⟩
   · rintro ⟨hh₁, hh₂⟩
-    ext a b
+    apply Matrix.ext
+    intro a b
     fin_cases a <;> fin_cases b <;>
       simp [cpt, σ3, Matrix.mul_apply, Fin.sum_univ_two, hh₁, hh₂]
 
@@ -180,62 +185,86 @@ def γ3 : ESCAlgebra := !![(0 : ℍ), k; k, 0]
 
 /-- Exact link between ESC Observer projection `O` and STA timelike projector `½(1 + γ₀)`. -/
 theorem observer_eq_timelike_projector : (2 : ℍ) • O = 1 + γ0 := by
-  ext a b
+  apply Matrix.ext
+  intro a b
   fin_cases a <;> fin_cases b <;> simp [O, γ0] <;> norm_num
 
 theorem γ0_sq : γ0 * γ0 = 1 := by
-  ext a b; fin_cases a <;> fin_cases b <;> simp [γ0, Matrix.mul_apply, Fin.sum_univ_two]
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b <;> simp [γ0, Matrix.mul_apply, Fin.sum_univ_two]
 
 theorem γ1_sq : γ1 * γ1 = -1 := by
-  ext a b; fin_cases a <;> fin_cases b
-  · simp [γ1, Matrix.mul_apply, Fin.sum_univ_two, i_mul_i]; ext <;> simp [i] <;> norm_num
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b
+  · simp [γ1, Matrix.mul_apply, Fin.sum_univ_two, i_mul_i]
   · simp [γ1, Matrix.mul_apply, Fin.sum_univ_two]
   · simp [γ1, Matrix.mul_apply, Fin.sum_univ_two]
-  · simp [γ1, Matrix.mul_apply, Fin.sum_univ_two, i_mul_i]; ext <;> simp [i] <;> norm_num
+  · simp [γ1, Matrix.mul_apply, Fin.sum_univ_two, i_mul_i]
 
 theorem γ2_sq : γ2 * γ2 = -1 := by
-  ext a b; fin_cases a <;> fin_cases b
-  · simp [γ2, Matrix.mul_apply, Fin.sum_univ_two, j_mul_j]; ext <;> simp [j] <;> norm_num
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b
+  · simp [γ2, Matrix.mul_apply, Fin.sum_univ_two, j_mul_j]
   · simp [γ2, Matrix.mul_apply, Fin.sum_univ_two]
   · simp [γ2, Matrix.mul_apply, Fin.sum_univ_two]
-  · simp [γ2, Matrix.mul_apply, Fin.sum_univ_two, j_mul_j]; ext <;> simp [j] <;> norm_num
+  · simp [γ2, Matrix.mul_apply, Fin.sum_univ_two, j_mul_j]
 
 theorem γ3_sq : γ3 * γ3 = -1 := by
-  ext a b; fin_cases a <;> fin_cases b
-  · simp [γ3, Matrix.mul_apply, Fin.sum_univ_two, k_mul_k]; ext <;> simp [k] <;> norm_num
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b
+  · simp [γ3, Matrix.mul_apply, Fin.sum_univ_two, k_mul_k]
   · simp [γ3, Matrix.mul_apply, Fin.sum_univ_two]
   · simp [γ3, Matrix.mul_apply, Fin.sum_univ_two]
-  · simp [γ3, Matrix.mul_apply, Fin.sum_univ_two, k_mul_k]; ext <;> simp [k] <;> norm_num
+  · simp [γ3, Matrix.mul_apply, Fin.sum_univ_two, k_mul_k]
 
 theorem γ0_γ1_anticomm : γ0 * γ1 + γ1 * γ0 = 0 := by
-  ext a b; fin_cases a <;> fin_cases b <;> simp [γ0, γ1, Matrix.mul_apply, Fin.sum_univ_two]
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b <;>
+    simp [γ0, γ1, Matrix.mul_apply, Fin.sum_univ_two, Matrix.vecMul_apply_eq_sum]
 
 theorem γ0_γ2_anticomm : γ0 * γ2 + γ2 * γ0 = 0 := by
-  ext a b; fin_cases a <;> fin_cases b <;> simp [γ0, γ2, Matrix.mul_apply, Fin.sum_univ_two]
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b <;>
+    simp [γ0, γ2, Matrix.mul_apply, Fin.sum_univ_two, Matrix.vecMul_apply_eq_sum]
 
 theorem γ0_γ3_anticomm : γ0 * γ3 + γ3 * γ0 = 0 := by
-  ext a b; fin_cases a <;> fin_cases b <;> simp [γ0, γ3, Matrix.mul_apply, Fin.sum_univ_two]
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b <;>
+    simp [γ0, γ3, Matrix.mul_apply, Fin.sum_univ_two, Matrix.vecMul_apply_eq_sum]
 
 theorem γ1_γ2_anticomm : γ1 * γ2 + γ2 * γ1 = 0 := by
-  ext a b; fin_cases a <;> fin_cases b
-  · simp [γ1, γ2, Matrix.mul_apply, Fin.sum_univ_two, i_mul_j, j_mul_i]; ext <;> simp [k] <;> norm_num
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b
+  · simp [γ1, γ2, Matrix.mul_apply, Fin.sum_univ_two, i_mul_j, j_mul_i]
   · simp [γ1, γ2, Matrix.mul_apply, Fin.sum_univ_two]
   · simp [γ1, γ2, Matrix.mul_apply, Fin.sum_univ_two]
-  · simp [γ1, γ2, Matrix.mul_apply, Fin.sum_univ_two, i_mul_j, j_mul_i]; ext <;> simp [k] <;> norm_num
+  · simp [γ1, γ2, Matrix.mul_apply, Fin.sum_univ_two, i_mul_j, j_mul_i]
 
 theorem γ1_γ3_anticomm : γ1 * γ3 + γ3 * γ1 = 0 := by
-  ext a b; fin_cases a <;> fin_cases b
-  · simp [γ1, γ3, Matrix.mul_apply, Fin.sum_univ_two, i_mul_k, k_mul_i]; ext <;> simp [j] <;> norm_num
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b
+  · simp [γ1, γ3, Matrix.mul_apply, Fin.sum_univ_two, i_mul_k, k_mul_i]
   · simp [γ1, γ3, Matrix.mul_apply, Fin.sum_univ_two]
   · simp [γ1, γ3, Matrix.mul_apply, Fin.sum_univ_two]
-  · simp [γ1, γ3, Matrix.mul_apply, Fin.sum_univ_two, i_mul_k, k_mul_i]; ext <;> simp [j] <;> norm_num
+  · simp [γ1, γ3, Matrix.mul_apply, Fin.sum_univ_two, i_mul_k, k_mul_i]
 
 theorem γ2_γ3_anticomm : γ2 * γ3 + γ3 * γ2 = 0 := by
-  ext a b; fin_cases a <;> fin_cases b
-  · simp [γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j]; ext <;> simp [i] <;> norm_num
+  apply Matrix.ext
+  intro a b
+  fin_cases a <;> fin_cases b
+  · simp [γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j]
   · simp [γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two]
   · simp [γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two]
-  · simp [γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j]; ext <;> simp [i] <;> norm_num
+  · simp [γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, k_mul_j]
 
 /-- Signature `(1,3)` Minkowski quadratic form: `Q(v) = v₀² - v₁² - v₂² - v₃²`. -/
 noncomputable def minkowskiQ : QuadraticForm ℝ (Fin 4 → ℝ) :=
@@ -275,8 +304,8 @@ theorem diracLinearMap_sq (v : Fin 4 → ℝ) :
   rw [h_expand, γ0_sq, γ1_sq, γ2_sq, γ3_sq,
       γ0_γ1_anticomm, γ0_γ2_anticomm, γ0_γ3_anticomm,
       γ1_γ2_anticomm, γ1_γ3_anticomm, γ2_γ3_anticomm]
-  simp only [smul_zero, add_zero, smul_neg, smul_one_eq_coe]
-  rw [sub_smul, sub_smul, sub_smul]
+  simp only [smul_zero, add_zero, smul_neg, ← Algebra.algebraMap_eq_smul_one]
+  simp [map_sub]
   abel
 
 /-- Constructive `ℝ`-algebra homomorphism `Cl(1,3) →ₐ[ℝ] M₂(ℍ)` via `CliffordAlgebra.lift`. -/
@@ -303,7 +332,10 @@ lemma γ3_mem_range : γ3 ∈ cl13ToESC.range := by
 /-- Observer projector `O = ½(1 + γ₀)` and complementary projector `1 - O` lie in `cl13ToESC.range`. -/
 lemma O_mem_range : O ∈ cl13ToESC.range := by
   have hO : O = ((1 / 2 : ℝ)) • ((1 : ESCAlgebra) + γ0) := by
-    ext a b; fin_cases a <;> fin_cases b <;> simp [O, γ0] <;> norm_num
+    apply Matrix.ext
+    intro a b
+    fin_cases a <;> fin_cases b <;> simp [O, γ0] <;>
+      apply Quaternion.ext <;> simp <;> norm_num
   rw [hO]
   exact cl13ToESC.range.smul_mem (cl13ToESC.range.add_mem cl13ToESC.range.one_mem γ0_mem_range) (1 / 2 : ℝ)
 
@@ -318,7 +350,9 @@ lemma single_basis_mem_range (r c : Fin 2) (q : ℍ) (hq : q = 1 ∨ q = i ∨ q
   have h_off : ∀ q', q' = 1 ∨ q' = i ∨ q' = j ∨ q' = k → !![(0 : ℍ), q'; q', 0] ∈ cl13ToESC.range := by
     rintro q' (rfl | rfl | rfl | rfl)
     · have h1 : !![(0 : ℍ), 1; 1, 0] = - (γ1 * (γ2 * γ3)) := by
-        ext a b; fin_cases a <;> fin_cases b
+        apply Matrix.ext
+        intro a b
+        fin_cases a <;> fin_cases b
         · simp [γ1, γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two]
         · simp [γ1, γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, i_mul_i]
         · simp [γ1, γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two, j_mul_k, i_mul_i]
@@ -334,28 +368,40 @@ lemma single_basis_mem_range (r c : Fin 2) (q : ℍ) (hq : q = 1 ∨ q = i ∨ q
   · -- (0, 0): `O * !![0, q; q, 0] * !![0, 1; 1, 0]` = `Matrix.single 0 0 q`
     rcases h_off 1 (Or.inl rfl) with ⟨x1, hx1⟩
     have h00 : Matrix.single 0 0 q = O * !![(0 : ℍ), q; q, 0] * !![(0 : ℍ), 1; 1, 0] := by
-      ext a b; fin_cases a <;> fin_cases b <;>
+      apply Matrix.ext
+      intro a b
+      fin_cases a <;> fin_cases b <;>
         simp [O, Matrix.single, Matrix.mul_apply, Fin.sum_univ_two]
+    show Matrix.single 0 0 q ∈ cl13ToESC.range
     rw [h00]
     exact cl13ToESC.range.mul_mem
       (cl13ToESC.range.mul_mem O_mem_range ⟨x, hx⟩) ⟨x1, hx1⟩
   · -- (0, 1): `O * !![0, q; q, 0]` = `Matrix.single 0 1 q`
     have h01 : Matrix.single 0 1 q = O * !![(0 : ℍ), q; q, 0] := by
-      ext a b; fin_cases a <;> fin_cases b <;>
+      apply Matrix.ext
+      intro a b
+      fin_cases a <;> fin_cases b <;>
         simp [O, Matrix.single, Matrix.mul_apply, Fin.sum_univ_two]
+    show Matrix.single 0 1 q ∈ cl13ToESC.range
     rw [h01]
     exact cl13ToESC.range.mul_mem O_mem_range ⟨x, hx⟩
   · -- (1, 0): `(1 - O) * !![0, q; q, 0]` = `Matrix.single 1 0 q`
     have h10 : Matrix.single 1 0 q = (1 - O) * !![(0 : ℍ), q; q, 0] := by
-      ext a b; fin_cases a <;> fin_cases b <;>
+      apply Matrix.ext
+      intro a b
+      fin_cases a <;> fin_cases b <;>
         simp [O, Matrix.single, Matrix.mul_apply, Fin.sum_univ_two]
+    show Matrix.single 1 0 q ∈ cl13ToESC.range
     rw [h10]
     exact cl13ToESC.range.mul_mem compl_O_mem_range ⟨x, hx⟩
   · -- (1, 1): `(1 - O) * !![0, q; q, 0] * !![0, 1; 1, 0]` = `Matrix.single 1 1 q`
     rcases h_off 1 (Or.inl rfl) with ⟨x1, hx1⟩
     have h11 : Matrix.single 1 1 q = (1 - O) * !![(0 : ℍ), q; q, 0] * !![(0 : ℍ), 1; 1, 0] := by
-      ext a b; fin_cases a <;> fin_cases b <;>
+      apply Matrix.ext
+      intro a b
+      fin_cases a <;> fin_cases b <;>
         simp [O, Matrix.single, Matrix.mul_apply, Fin.sum_univ_two]
+    show Matrix.single 1 1 q ∈ cl13ToESC.range
     rw [h11]
     exact cl13ToESC.range.mul_mem
       (cl13ToESC.range.mul_mem compl_O_mem_range ⟨x, hx⟩) ⟨x1, hx1⟩
@@ -371,11 +417,15 @@ lemma single_mem_range (r c : Fin 2) (q : ℍ) :
         q.imI • Matrix.single r c i +
         q.imJ • Matrix.single r c j +
         q.imK • Matrix.single r c k := by
-    ext a b
+    apply Matrix.ext
+    intro a b
     by_cases h : a = r ∧ b = c
     · rcases h with ⟨rfl, rfl⟩
-      simp [Matrix.single, hq_decomp, Quaternion.real_smul_eq_coe_mul]
-    · simp [Matrix.single, h]
+      simp only [Matrix.single_apply_same, Matrix.smul_apply, Matrix.add_apply]
+      exact hq_decomp
+    · have h' : ¬(r = a ∧ c = b) := fun hc => h ⟨hc.1.symm, hc.2.symm⟩
+      simp only [Matrix.add_apply, Matrix.smul_apply,
+        Matrix.single_apply_of_ne (h := h'), smul_zero, add_zero]
   rw [hmat_decomp]
   exact cl13ToESC.range.add_mem
     (cl13ToESC.range.add_mem
@@ -391,7 +441,9 @@ theorem cl13ToESC_surjective : Function.Surjective cl13ToESC := by
   intro A
   have hA : A = Matrix.single 0 0 (A 0 0) + Matrix.single 0 1 (A 0 1) +
                 Matrix.single 1 0 (A 1 0) + Matrix.single 1 1 (A 1 1) := by
-    ext a b; fin_cases a <;> fin_cases b <;> simp [Matrix.single]
+    apply Matrix.ext
+    intro a b
+    fin_cases a <;> fin_cases b <;> simp [Matrix.single]
   have hmem : A ∈ cl13ToESC.range := by
     rw [hA]
     exact cl13ToESC.range.add_mem
@@ -406,25 +458,29 @@ theorem cl13ToESC_surjective : Function.Surjective cl13ToESC := by
 /-- Explicit real vector-space dimension of `ESCAlgebra = M₂(ℍ)`: `2 × 2 × 4 = 16`. -/
 theorem finrank_ESCAlgebra : Module.finrank ℝ ESCAlgebra = 16 := by
   rw [Module.finrank_matrix, Fintype.card_fin]
-  have hq : Module.finrank ℝ ℍ = 4 := Quaternion.finrank_real_quaternion
+  have hq : Module.finrank ℝ ℍ = 4 := Quaternion.finrank_eq_four
   rw [hq]
-  norm_num
 
 /-- Explicit real vector-space dimension of `Cl(1,3)` via `CliffordAlgebra.equivExterior`: `2⁴ = 16`. -/
 theorem finrank_Cl13 : Module.finrank ℝ (CliffordAlgebra minkowskiQ) = 16 := by
-  rw [(CliffordAlgebra.equivExterior minkowskiQ).toLinearEquiv.finrank_eq,
-    Module.finrank_exterior, Module.finrank_pi, Fintype.card_fin]
+  haveI : Invertible (2 : ℝ) := invertibleOfNonzero (by norm_num)
+  rw [(CliffordAlgebra.equivExterior minkowskiQ).finrank_eq,
+    Module.finrank_eq_card_basis (Module.Basis.ExteriorAlgebra (Pi.basisFun ℝ (Fin 4))),
+    Fintype.card_finset, Fintype.card_fin]
   norm_num
 
 /-- **Unconditional Spacetime Algebra Isomorphism (`Cl(1,3) ≃ₐ[ℝ] M₂(ℍ)`):**
 Since `cl13ToESC` is a surjective `ℝ`-linear map between finite-dimensional real vector
 spaces of equal dimension (`16 = 16`), it is automatically bijective—requiring zero
 external simplicity typeclass assumptions. -/
-noncomputable def escCl13Equiv : CliffordAlgebra minkowskiQ ≃ₐ[ℝ] ESCAlgebra :=
-  AlgEquiv.ofBijective cl13ToESC
-    ⟨(LinearMap.injective_iff_surjective_of_finrank_eq_finrank
-        (finrank_Cl13.trans finrank_ESCAlgebra.symm)).mpr cl13ToESC_surjective,
-     cl13ToESC_surjective⟩
+noncomputable def escCl13Equiv : CliffordAlgebra minkowskiQ ≃ₐ[ℝ] ESCAlgebra := by
+  haveI : FiniteDimensional ℝ (CliffordAlgebra minkowskiQ) :=
+    .of_finrank_eq_succ (by rw [finrank_Cl13])
+  have h_inj : Function.Injective cl13ToESC :=
+    (LinearMap.injective_iff_surjective_of_finrank_eq_finrank
+      (f := cl13ToESC.toLinearMap)
+      (finrank_Cl13.trans finrank_ESCAlgebra.symm)).mpr cl13ToESC_surjective
+  exact AlgEquiv.ofBijective cl13ToESC ⟨h_inj, cl13ToESC_surjective⟩
 
 /-! ## Section 6: Unreduced Maxwellian Quaternion Potential Electrodynamics -/
 
@@ -452,7 +508,8 @@ The electrostatic scalar potential `φ γ₀` commutes with the Observer project
 (`[O, φ γ₀] = 0`), preserving rest-frame sector isolation. -/
 theorem scalarPotential_comm_O (φ : ℝ) :
     O * scalarPotential φ - scalarPotential φ * O = 0 := by
-  ext a b
+  apply Matrix.ext
+  intro a b
   fin_cases a <;> fin_cases b <;>
     simp [O, scalarPotential, γ0, Matrix.mul_apply, Fin.sum_univ_two]
 
@@ -465,10 +522,11 @@ theorem vectorPotential_noncomm_O (Ax Ay Az : ℝ) (hA : Ax ≠ 0 ∨ Ay ≠ 0 �
   intro h_comm
   have h01 : (O * vectorPotential Ax Ay Az - vectorPotential Ax Ay Az * O) 0 1 =
       (0 : ESCAlgebra) 0 1 := congrFun (congrFun h_comm 0) 1
-  simp [O, vectorPotential, γ1, γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two] at h01
-  have himI : ((Ax • i + Ay • j + Az • k : ℍ)).imI = (0 : ℍ).imI := congrArg Quaternion.imI h01
-  have himJ : ((Ax • i + Ay • j + Az • k : ℍ)).imJ = (0 : ℍ).imJ := congrArg Quaternion.imJ h01
-  have himK : ((Ax • i + Ay • j + Az • k : ℍ)).imK = (0 : ℍ).imK := congrArg Quaternion.imK h01
+  simp [O, vectorPotential, γ1, γ2, γ3, Matrix.mul_apply, Fin.sum_univ_two,
+    Matrix.vecMul_apply_eq_sum] at h01
+  have himI : ((Ax • i + Ay • j + Az • k : ℍ)).imI = (0 : ℍ).imI := congrArg QuaternionAlgebra.imI h01
+  have himJ : ((Ax • i + Ay • j + Az • k : ℍ)).imJ = (0 : ℍ).imJ := congrArg QuaternionAlgebra.imJ h01
+  have himK : ((Ax • i + Ay • j + Az • k : ℍ)).imK = (0 : ℍ).imK := congrArg QuaternionAlgebra.imK h01
   simp [i, j, k] at himI himJ himK
   rcases hA with hAx | hAy | hAz
   · exact hAx himI
