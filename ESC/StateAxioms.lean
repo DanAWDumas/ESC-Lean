@@ -7,7 +7,7 @@ import Mathlib.Data.Real.Basic
 Zero-`sorry` Lean 4 formalization of `ESC_STATE_AXIOM`:
 - Axioms 0–4: State space, admissibility, distinction, bit-constraint, interaction
 - Axioms 5–7: Active repair u = -K(x - x₀), steady-state variance, linear power cost
-- Axiom 8: Kramers escape lifetime τ ≈ τ₀ · exp(KΔ² / σ²) and failure margin r = K - λ_deg
+- Axiom 8: Kramers escape lifetime τ ≈ τ₀ · exp(KΔ² / σ²) and failure margin r = K - lambda_deg
 - Axiom 10: Information hierarchy I(M) ≤ I(S) < I(E) and Ashby bound
 -/
 
@@ -43,9 +43,9 @@ structure RepairDynamics where
   /-- Baseline timescale `τ₀ > 0` (Axiom 8) -/
   τ₀ : ℝ
   τ₀_pos : 0 < τ₀
-  /-- Degradation rate `λ_deg ≥ 0` (Axiom 8) -/
-  λ_deg : ℝ
-  λ_nonneg : 0 ≤ λ_deg
+  /-- Degradation rate `lambda_deg ≥ 0` (Axiom 8) -/
+  lambda_deg : ℝ
+  lambda_nonneg : 0 ≤ lambda_deg
   /-- Ambient temperature `T > 0` and Boltzmann constant `k_B > 0` (Axiom 7) -/
   kB_T : ℝ
   kB_T_pos : 0 < kB_T
@@ -57,24 +57,24 @@ def repairControl (d : RepairDynamics) (x x₀ : ℝ) : ℝ :=
   -d.K * (x - x₀)
 
 /-- **Axiom 7 (Steady-State Variance):** `Var = σ² / (2K)` -/
-def steadyVariance (d : RepairDynamics) : ℝ :=
+noncomputable def steadyVariance (d : RepairDynamics) : ℝ :=
   d.σ ^ 2 / (2 * d.K)
 
 /-- **Axiom 7 (Power Cost):** `P = ⟨u²⟩ = Kσ² / 2` -/
-def repairPower (d : RepairDynamics) : ℝ :=
+noncomputable def repairPower (d : RepairDynamics) : ℝ :=
   d.K * d.σ ^ 2 / 2
 
 /-- **Axiom 7 (Landauer Floor):** `E_bit = k_B T ln 2` -/
-def landauerFloor (d : RepairDynamics) : ℝ :=
+noncomputable def landauerFloor (d : RepairDynamics) : ℝ :=
   d.kB_T * Real.log 2
 
 /-- **Axiom 8 (Kramers Lifetime):** `τ = τ₀ · exp(KΔ² / σ²)` -/
-def lifetime (d : RepairDynamics) : ℝ :=
+noncomputable def lifetime (d : RepairDynamics) : ℝ :=
   d.τ₀ * Real.exp (d.K * d.Δ ^ 2 / d.σ ^ 2)
 
-/-- **Axiom 8 (Repair Margin):** `r = K - λ_deg` -/
+/-- **Axiom 8 (Repair Margin):** `r = K - lambda_deg` -/
 def repairMargin (d : RepairDynamics) : ℝ :=
-  d.K - d.λ_deg
+  d.K - d.lambda_deg
 
 /-- Failure condition: repair margin hits or drops below zero (`r ≤ 0`) -/
 def isFailed (d : RepairDynamics) : Prop :=
@@ -102,7 +102,6 @@ theorem log_lifetime_proportional_to_power (d : RepairDynamics) :
   have hσ : d.σ ≠ 0 := ne_of_gt d.σ_pos
   rw [mul_div_cancel_left₀ _ hτ₀, Real.log_exp]
   field_simp [hσ]
-  ring
 
 /-- **Theorem 3 (Positive Landauer Floor):** Every active bit of correction costs strictly
     positive thermodynamic energy (`E_bit > 0`). -/
@@ -111,9 +110,9 @@ theorem landauerFloor_pos (d : RepairDynamics) : 0 < d.landauerFloor := by
   exact mul_pos d.kB_T_pos (Real.log_pos (by norm_num))
 
 /-- **Theorem 4 (Failure Criterion Equivalence):**
-    A system enters failure (`r ≤ 0`) if and only if degradation matches or exceeds repair (`K ≤ λ_deg`). -/
+    A system enters failure (`r ≤ 0`) if and only if degradation matches or exceeds repair (`K ≤ lambda_deg`). -/
 theorem failure_iff_stiffness_le_deg (d : RepairDynamics) :
-    d.isFailed ↔ d.K ≤ d.λ_deg := by
+    d.isFailed ↔ d.K ≤ d.lambda_deg := by
   unfold isFailed repairMargin
   exact sub_nonpos
 

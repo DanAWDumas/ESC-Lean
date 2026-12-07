@@ -39,7 +39,7 @@ def multSystem : DynamicalSystem where
 
 /-- **Theorem 2:** `multSystem` exhibits dynamical hysteresis. -/
 theorem multSystem_is_hysteretic : IsHysteretic multSystem := by
-  use 0, 2, 3
+  use (0 : ℝ), 2, 3
   dsimp [multSystem]
   -- update (update 0 2) 3 = (0*2+1)*3+1 = 4
   -- update (update 0 3) 2 = (0*3+1)*2+1 = 3

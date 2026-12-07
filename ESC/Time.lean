@@ -82,6 +82,6 @@ inductive EpistemicOrder where
 theorem patch5_priority :
     EpistemicOrder.RealityFirst ≠ EpistemicOrder.SignalsSecond ∧
     EpistemicOrder.SignalsSecond ≠ EpistemicOrder.ClocksThird := by
-  constructor <;> decide
+  constructor <;> intro h <;> cases h
 
 end ESC.Time

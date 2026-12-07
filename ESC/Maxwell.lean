@@ -1,5 +1,6 @@
 import Mathlib.Algebra.Quaternion
 import Mathlib.Data.Matrix.Basic
+import Mathlib.LinearAlgebra.Matrix.Notation
 import Mathlib.Analysis.Calculus.FDeriv.Basic
 import Mathlib.Analysis.Calculus.FDeriv.Add
 import Mathlib.Analysis.Calculus.FDeriv.Symmetric
@@ -75,38 +76,54 @@ def partialScalar (μ : Fin 4) (f : Spacetime → ℝ) (x : Spacetime) : ℝ :=
   fderiv ℝ f x (Pi.single μ 1)
 
 /-- Linearity of `partialScalar` under addition -/
-lemma partialScalar_add (μ : Fin 4) {f g : Spacetime → ℝ}
+lemma partialScalar_add (μ : Fin 4) {f g : Spacetime → ℝ} {x : Spacetime}
     (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) :
     partialScalar μ (fun y => f y + g y) x = partialScalar μ f x + partialScalar μ g x := by
   simp only [partialScalar]
-  rw [fderiv_add hf hg]
+  rw [fderiv_fun_add hf hg]
   simp
 
 /-- Linearity of `partialScalar` under negation -/
 lemma partialScalar_neg (μ : Fin 4) (f : Spacetime → ℝ) (x : Spacetime) :
     partialScalar μ (fun y => -f y) x = -partialScalar μ f x := by
-  simp only [partialScalar, fderiv_neg, ContinuousLinearMap.neg_apply]
+  simp only [partialScalar, fderiv_fun_neg, neg_apply]
 
 /-- Linearity of `partialScalar` under subtraction -/
-lemma partialScalar_sub (μ : Fin 4) {f g : Spacetime → ℝ}
+lemma partialScalar_sub (μ : Fin 4) {f g : Spacetime → ℝ} {x : Spacetime}
     (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) :
     partialScalar μ (fun y => f y - g y) x = partialScalar μ f x - partialScalar μ g x := by
   simp only [partialScalar]
-  rw [fderiv_sub hf hg]
+  rw [fderiv_fun_sub hf hg]
   simp
 
 /-- Schwarz symmetry of mixed second partial derivatives on C² scalar fields -/
 lemma partialScalar_comm (μ ν : Fin 4) {f : Spacetime → ℝ} (hf : ContDiff ℝ 2 f) (x : Spacetime) :
     partialScalar μ (partialScalar ν f) x = partialScalar ν (partialScalar μ f) x := by
-  simp only [partialScalar]
-  exact hf.fderiv_symmetric (x := x) (Pi.single μ 1) (Pi.single ν 1)
+  have h1 : ContDiff ℝ 1 (fderiv ℝ f) := hf.fderiv_right le_rfl
+  have hdiff2 : DifferentiableAt ℝ (fderiv ℝ f) x := h1.contDiffAt.differentiableAt (by norm_num)
+  have hsym : IsSymmSndFDerivAt ℝ f x := hf.contDiffAt.isSymmSndFDerivAt (by simp)
+  show (fderiv ℝ (fun y => fderiv ℝ f y (Pi.single ν 1)) x) (Pi.single μ 1)
+     = (fderiv ℝ (fun y => fderiv ℝ f y (Pi.single μ 1)) x) (Pi.single ν 1)
+  rw [fderiv_clm_apply hdiff2 (differentiableAt_const _),
+      fderiv_clm_apply hdiff2 (differentiableAt_const _)]
+  have hcν : fderiv ℝ (fun _ => (Pi.single ν (1 : ℝ) : Spacetime)) x = 0 := by
+    rw [show (fun _ : Spacetime => (Pi.single ν (1 : ℝ) : Spacetime)) = Function.const Spacetime (Pi.single ν (1 : ℝ)) from rfl,
+        fderiv_const]
+    simp
+  have hcμ : fderiv ℝ (fun _ => (Pi.single μ (1 : ℝ) : Spacetime)) x = 0 := by
+    rw [show (fun _ : Spacetime => (Pi.single μ (1 : ℝ) : Spacetime)) = Function.const Spacetime (Pi.single μ (1 : ℝ)) from rfl,
+        fderiv_const]
+    simp
+  rw [hcν, hcμ]
+  simp only [ContinuousLinearMap.comp_zero, zero_add]
+  exact hsym.eq _ _
 
 /-- Differentiability of first partial derivative for C² fields -/
 lemma differentiable_partialScalar (μ : Fin 4) {f : Spacetime → ℝ} (hf : ContDiff ℝ 2 f) :
     Differentiable ℝ (partialScalar μ f) := by
   intro x
   have h1 : ContDiff ℝ 1 (fderiv ℝ f) := hf.fderiv_right le_rfl
-  exact (h1.differentiable le_rfl x).clm_apply (differentiableAt_const _)
+  exact (h1.differentiable (by norm_num) x).clm_apply (differentiableAt_const _)
 
 /-- Partial derivative ∂_μ lifted component-wise to quaternion fields -/
 def partialH (μ : Fin 4) (q : Spacetime → H) (x : Spacetime) : H :=
@@ -162,7 +179,12 @@ lemma nablaQ_mul_vec (A : Spacetime → Fin 3 → ℝ) (x : Spacetime) :
     let v : Spacetime → H := fun y => vecToH (A y)
     qi * partialH 1 v x + qj * partialH 2 v x + qk * partialH 3 v x =
       qReal (-div3 A x) + vecToH (curl3 A x) := by
-  ext <;> simp [qi, qj, qk, vecToH, qReal, partialH, div3, curl3] <;> ring
+  have hzero : ∀ μ : Fin 4, partialScalar μ (fun _ => (0 : ℝ)) x = 0 := fun μ => by
+    show fderiv ℝ (fun _ : Spacetime => (0 : ℝ)) x (Pi.single μ 1) = 0
+    rw [show (fun _ : Spacetime => (0 : ℝ)) = Function.const Spacetime (0 : ℝ) from rfl,
+        fderiv_const]
+    simp
+  ext <;> simp [qi, qj, qk, vecToH, qReal, partialH, div3, curl3, hzero] <;> ring
 
 /-- **Main Decomposition Theorem (§3.1):**
     F = ∇Φ = !![g - B, -E; E, g - B] where g = ∂_t φ + ∇·A, B = ∇×A, E = -∂_t A - ∇φ. -/
@@ -172,23 +194,28 @@ theorem fieldStrength_decomposition
       let gB := qReal (gaugeScalar φ A x) - vecToH (magneticField A x)
       let E  := vecToH (electricField φ A x)
       !![gB, -E; E, gB] := by
-  ext i j <;> fin_cases i <;> fin_cases j
+  have hzero : ∀ μ : Fin 4, partialScalar μ (fun _ => (0 : ℝ)) x = 0 := fun μ => by
+    show fderiv ℝ (fun _ : Spacetime => (0 : ℝ)) x (Pi.single μ 1) = 0
+    rw [show (fun _ : Spacetime => (0 : ℝ)) = Function.const Spacetime (0 : ℝ) from rfl,
+        fderiv_const]
+    simp
+  apply Matrix.ext; intro a b; fin_cases a <;> fin_cases b
   · simp only [fieldStrength, diracNabla, γ0, γ1, γ2, γ3, partialCl, potentialOp,
       Matrix.sub_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
-    ext <;> simp [gaugeScalar, magneticField, div3, curl3, vecToH, qReal, partialH, qi, qj, qk] <;> ring
+      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_zero', Matrix.cons_val_succ', Matrix.head_cons]
+    apply Quaternion.ext <;> simp [gaugeScalar, magneticField, div3, curl3, vecToH, qReal, partialH, qi, qj, qk, hzero, partialScalar_neg] <;> ring
   · simp only [fieldStrength, diracNabla, γ0, γ1, γ2, γ3, partialCl, potentialOp,
       Matrix.sub_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
-    ext <;> simp [electricField, grad3, vecToH, qReal, partialH, qi, qj, qk] <;> ring
+      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_zero', Matrix.cons_val_succ', Matrix.head_cons]
+    apply Quaternion.ext <;> simp [electricField, grad3, vecToH, qReal, partialH, qi, qj, qk, hzero, partialScalar_neg] <;> ring
   · simp only [fieldStrength, diracNabla, γ0, γ1, γ2, γ3, partialCl, potentialOp,
       Matrix.sub_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
-    ext <;> simp [electricField, grad3, vecToH, qReal, partialH, qi, qj, qk] <;> ring
+      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_zero', Matrix.cons_val_succ', Matrix.head_cons]
+    apply Quaternion.ext <;> simp [electricField, grad3, vecToH, qReal, partialH, qi, qj, qk, hzero, partialScalar_neg] <;> ring
   · simp only [fieldStrength, diracNabla, γ0, γ1, γ2, γ3, partialCl, potentialOp,
       Matrix.sub_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
-    ext <;> simp [gaugeScalar, magneticField, div3, curl3, vecToH, qReal, partialH, qi, qj, qk] <;> ring
+      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_zero', Matrix.cons_val_succ', Matrix.head_cons]
+    apply Quaternion.ext <;> simp [gaugeScalar, magneticField, div3, curl3, vecToH, qReal, partialH, qi, qj, qk, hzero, partialScalar_neg] <;> ring
 
 /-! ### 6. Unambiguous Extraction Rules (§3.1) -/
 
@@ -230,8 +257,12 @@ theorem curl_electricField_eq_neg_dt_magneticField
   intro m
   fin_cases m
   · simp only [curl3, electricField, magneticField, grad3]
-    rw [partialScalar_sub 2 (differentiable_partialScalar 0 (hA 2) x).neg (differentiable_partialScalar 3 hφ x),
-        partialScalar_sub 3 (differentiable_partialScalar 0 (hA 1) x).neg (differentiable_partialScalar 2 hφ x),
+    have hneg2 : DifferentiableAt ℝ (fun y => -partialScalar 0 (fun y => A y 2) y) x :=
+      (differentiable_partialScalar 0 (hA 2) x).neg
+    have hneg1 : DifferentiableAt ℝ (fun y => -partialScalar 0 (fun y => A y 1) y) x :=
+      (differentiable_partialScalar 0 (hA 1) x).neg
+    rw [partialScalar_sub 2 hneg2 (differentiable_partialScalar 3 hφ x),
+        partialScalar_sub 3 hneg1 (differentiable_partialScalar 2 hφ x),
         partialScalar_sub 0 (differentiable_partialScalar 2 (hA 2) x) (differentiable_partialScalar 3 (hA 1) x),
         partialScalar_neg 2 _ x, partialScalar_neg 3 _ x]
     rw [partialScalar_comm 2 0 (hA 2) x,
@@ -239,8 +270,12 @@ theorem curl_electricField_eq_neg_dt_magneticField
         partialScalar_comm 2 3 hφ x]
     ring
   · simp only [curl3, electricField, magneticField, grad3]
-    rw [partialScalar_sub 3 (differentiable_partialScalar 0 (hA 0) x).neg (differentiable_partialScalar 1 hφ x),
-        partialScalar_sub 1 (differentiable_partialScalar 0 (hA 2) x).neg (differentiable_partialScalar 3 hφ x),
+    have hneg0 : DifferentiableAt ℝ (fun y => -partialScalar 0 (fun y => A y 0) y) x :=
+      (differentiable_partialScalar 0 (hA 0) x).neg
+    have hneg2 : DifferentiableAt ℝ (fun y => -partialScalar 0 (fun y => A y 2) y) x :=
+      (differentiable_partialScalar 0 (hA 2) x).neg
+    rw [partialScalar_sub 3 hneg0 (differentiable_partialScalar 1 hφ x),
+        partialScalar_sub 1 hneg2 (differentiable_partialScalar 3 hφ x),
         partialScalar_sub 0 (differentiable_partialScalar 3 (hA 0) x) (differentiable_partialScalar 1 (hA 2) x),
         partialScalar_neg 3 _ x, partialScalar_neg 1 _ x]
     rw [partialScalar_comm 3 0 (hA 0) x,
@@ -248,8 +283,12 @@ theorem curl_electricField_eq_neg_dt_magneticField
         partialScalar_comm 3 1 hφ x]
     ring
   · simp only [curl3, electricField, magneticField, grad3]
-    rw [partialScalar_sub 1 (differentiable_partialScalar 0 (hA 1) x).neg (differentiable_partialScalar 2 hφ x),
-        partialScalar_sub 2 (differentiable_partialScalar 0 (hA 0) x).neg (differentiable_partialScalar 1 hφ x),
+    have hneg1 : DifferentiableAt ℝ (fun y => -partialScalar 0 (fun y => A y 1) y) x :=
+      (differentiable_partialScalar 0 (hA 1) x).neg
+    have hneg0 : DifferentiableAt ℝ (fun y => -partialScalar 0 (fun y => A y 0) y) x :=
+      (differentiable_partialScalar 0 (hA 0) x).neg
+    rw [partialScalar_sub 1 hneg1 (differentiable_partialScalar 2 hφ x),
+        partialScalar_sub 2 hneg0 (differentiable_partialScalar 1 hφ x),
         partialScalar_sub 0 (differentiable_partialScalar 1 (hA 1) x) (differentiable_partialScalar 2 (hA 0) x),
         partialScalar_neg 1 _ x, partialScalar_neg 2 _ x]
     rw [partialScalar_comm 1 0 (hA 1) x,
@@ -290,15 +329,18 @@ theorem reduction_discards_gauge
   constructor
   · ext x m
     fin_cases m <;> simp only [electricField, grad3, s']
-    · rw [partialScalar_sub 0 (hsA 0 x) (differentiable_partialScalar 1 hχ x),
+    · have hA0 : DifferentiableAt ℝ (fun y => s.A y ⟨0, by decide⟩) x := hsA 0 x
+      rw [partialScalar_sub 0 hA0 (differentiable_partialScalar 1 hχ x),
           partialScalar_add 1 (hsφ x) (differentiable_partialScalar 0 hχ x),
           partialScalar_comm 0 1 hχ x]
       ring
-    · rw [partialScalar_sub 0 (hsA 1 x) (differentiable_partialScalar 2 hχ x),
+    · have hA1 : DifferentiableAt ℝ (fun y => s.A y ⟨1, by decide⟩) x := hsA 1 x
+      rw [partialScalar_sub 0 hA1 (differentiable_partialScalar 2 hχ x),
           partialScalar_add 2 (hsφ x) (differentiable_partialScalar 0 hχ x),
           partialScalar_comm 0 2 hχ x]
       ring
-    · rw [partialScalar_sub 0 (hsA 2 x) (differentiable_partialScalar 3 hχ x),
+    · have hA2 : DifferentiableAt ℝ (fun y => s.A y ⟨2, by decide⟩) x := hsA 2 x
+      rw [partialScalar_sub 0 hA2 (differentiable_partialScalar 3 hχ x),
           partialScalar_add 3 (hsφ x) (differentiable_partialScalar 0 hχ x),
           partialScalar_comm 0 3 hχ x]
       ring
