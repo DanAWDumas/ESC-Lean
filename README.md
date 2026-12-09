@@ -83,7 +83,7 @@ GitHub Actions CI runs `lake build` on pushes to `main`.
 | Maxwell         | Analytical + partial formal     | Unreduced system retained                  |
 | StateAxioms     | Zero-sorry                      | Repair Limit theorems                      |
 | Time            | Core definitions + key theorems | Patch #5                                   |
-| Hysteresis      | Core definitions + key theorems | Bridge to Repair Limit present             |
+| Hysteresis      | Zero-sorry; loop-area dissipation proved for rectangular loops | Repair bridge: hysteresis ⇒ distinct states (proved); distinction costs energy (explicit `RepairCostModel` assumption) |
 
 Older documents that introduced hand-added fractal geometry have been de-emphasized; fractals are not part of the current load-bearing core.
 
