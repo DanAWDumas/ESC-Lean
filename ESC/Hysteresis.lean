@@ -117,10 +117,7 @@ def rectLoop (x₀ x₁ uLo uHi : ℝ) : Path :=
 
 /-- The rectangular loop is closed. -/
 theorem rectLoop_closed (x₀ x₁ uLo uHi : ℝ) :
-    List.head? (rectLoop x₀ x₁ uLo uHi) = List.getLast? (rectLoop x₀ x₁ uLo uHi) := by
-  first
-  | rfl
-  | simp [rectLoop]
+    List.head? (rectLoop x₀ x₁ uLo uHi) = List.getLast? (rectLoop x₀ x₁ uLo uHi) := rfl
 
 /-- Net work around the rectangular loop equals the loop's area. -/
 theorem rectLoop_work (x₀ x₁ uLo uHi : ℝ) :
